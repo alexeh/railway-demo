@@ -77,6 +77,24 @@ CREATE TABLE IF NOT EXISTS tree_photos (
   uploaded_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS nurseries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code text NOT NULL UNIQUE,
+  name text NOT NULL,
+  region text NOT NULL,
+  capacity_seedlings integer NOT NULL CHECK (capacity_seedlings > 0),
+  established_on date NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO nurseries (code, name, region, capacity_seedlings, established_on) VALUES
+  ('NUR-KRT-01', 'Karatina Central Nursery', 'Karatina, Nyeri County', 120000, '2021-03-15'),
+  ('NUR-MKR-01', 'Mukurweini Riverside Nursery', 'Mukurweini, Nyeri County', 45000, '2022-06-01'),
+  ('NUR-HMS-01', 'Hamisi Community Nursery', 'Hamisi, Vihiga County', 80000, '2020-11-20'),
+  ('NUR-HMS-02', 'Shamakhokho Seedling Bank', 'Hamisi, Vihiga County', 30000, '2023-02-08'),
+  ('NUR-NRB-01', 'Nairobi Research Nursery', 'Nairobi', 15000, '2019-09-30')
+ON CONFLICT (code) DO NOTHING;
+
 CREATE INDEX IF NOT EXISTS projects_organisation_id_idx ON projects (organisation_id);
 CREATE INDEX IF NOT EXISTS farmers_project_id_idx ON farmers (project_id);
 CREATE INDEX IF NOT EXISTS plots_project_id_idx ON plots (project_id);
