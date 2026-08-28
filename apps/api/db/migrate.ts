@@ -1,14 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { Client } from 'pg';
-
-function readSchema(): string {
-  const path = join(dirname(process.argv[1] ?? ''), 'schema.sql');
-  if (!existsSync(path)) {
-    throw new Error(`schema.sql not found at ${path}`);
-  }
-  return readFileSync(path, 'utf8');
-}
+import { applySchema, wantsReset } from './schema-tools';
 
 async function migrate(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
@@ -16,13 +7,14 @@ async function migrate(): Promise<void> {
     throw new Error('DATABASE_URL is not set');
   }
 
+  const reset = wantsReset(process.argv.slice(2));
   const client = new Client({ connectionString });
-  console.log('migrate: connecting to the database');
+  console.log(`migrate: connecting to the database${reset ? ' (reset requested)' : ''}`);
   await client.connect();
 
   try {
-    await client.query(readSchema());
-    console.log('migrate: schema applied (trees table and indexes are in place)');
+    await applySchema(client, reset);
+    console.log('migrate: done');
   } finally {
     await client.end();
   }

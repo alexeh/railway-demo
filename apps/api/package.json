@@ -11,7 +11,8 @@
     "start": "node dist/main.js",
     "dev": "nest start --watch",
     "migrate": "tsx db/migrate.ts",
-    "seed": "tsx db/seed.ts"
+    "seed": "tsx db/seed.ts",
+    "reset": "tsx db/migrate.ts --reset"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.716.0",

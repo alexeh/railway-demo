@@ -2,7 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { Cache } from './redis';
 import { Db } from './db';
 import { Storage } from './storage';
-import { TreesService } from './trees.service';
+import { CatalogService, type Model, type Stats } from './catalog.service';
 import { environmentName } from './environment';
 
 const HEALTH_CHECK_TIMEOUT_MS = 3000;
@@ -21,7 +21,7 @@ export class AppController {
     private readonly db: Db,
     private readonly cache: Cache,
     private readonly storage: Storage,
-    private readonly trees: TreesService,
+    private readonly catalog: CatalogService,
   ) {}
 
   @Get('health')
@@ -35,13 +35,13 @@ export class AppController {
   }
 
   @Get('stats')
-  async stats(): Promise<{
-    trees: number;
-    photos: number;
-    cacheKeys: number;
-    environment: string;
-  }> {
-    return this.trees.stats();
+  async stats(): Promise<Stats> {
+    return this.catalog.stats();
+  }
+
+  @Get('model')
+  async model(): Promise<Model> {
+    return this.catalog.model();
   }
 
   private async check(probe: () => Promise<boolean>): Promise<boolean> {
