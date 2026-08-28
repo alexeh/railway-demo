@@ -17,8 +17,10 @@ Five things run on Railway, in one project:
 - **api** — NestJS API (`apps/api`). Owns all the reads and writes. Applies the
   database schema on boot, so any fresh environment works without a migration
   step.
-- **Postgres** — where the trees live. Proves the preview environment gets its
-  own database, not a copy of yours.
+- **Postgres** — the data model, eight related tables. Proves the preview
+  environment gets its own database, not a copy of yours. Because it is
+  Railway's Postgres service, you can browse the tables and rows in the
+  dashboard's Data tab without a client.
 - **Redis** — caches the tree list for 30 seconds. Proves the cache is real: the
   API tells you whether a response was a hit or a miss, and how long it took.
 - **assets** — an S3-compatible storage bucket for the photos. Proves the
@@ -28,6 +30,29 @@ Five things run on Railway, in one project:
 `api` reads every credential through a Railway reference variable, so nothing is
 copied by hand and each environment resolves to its own database, cache and
 bucket. See the variables section below.
+
+## The data model
+
+Eight tables, related the way a real registry would be:
+
+```
+organisations ──< projects ──┬──< plots ──< trees >── species
+                             └──< farmers ─┘   │
+                                               ├──< measurements
+                                               └──< tree_photos
+```
+
+A tree stands in a plot, belongs to a species, and is usually tended by a
+farmer. Each tree accumulates measurements over time — height, diameter, and a
+health reading — and any number of photos, each one an object in the bucket.
+
+A `tree_overview` view does the joins the API needs, so the read path is one
+select rather than five.
+
+The seed fills all of it: two organisations, three projects, nine plots, twelve
+species, twelve farmers, seventy-six trees, three hundred and fifty
+measurements. Every tree sits inside its plot's real radius, so the coordinates
+agree if someone checks.
 
 ## API
 
@@ -40,7 +65,8 @@ No prefix, JSON everywhere.
 | POST   | `/trees`            | add a tree, clears the cache                          |
 | POST   | `/trees/:id/photo`  | upload a photo (multipart field `file`)               |
 | GET    | `/trees/:id/photo`  | redirect to a presigned URL, valid 15 minutes        |
-| GET    | `/stats`            | row counts and the current environment name           |
+| GET    | `/stats`            | row counts for every table, and the environment name  |
+| GET    | `/model`            | the live schema: tables, row counts and foreign keys  |
 
 ## Running it locally
 

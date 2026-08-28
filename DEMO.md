@@ -66,8 +66,18 @@ notice it now, because it is the thing that changes later.
 Underneath: Database, Redis, Bucket, all green. That is `/health` asking each
 dependency whether it is really there.
 
-Then the trees. Twelve of them, each with a photo. The rows came out of
+Then the trees. Seventy-six of them, with photos on some. The rows came out of
 Postgres, the photos came out of the bucket. Real data, not a screenshot.
+
+Now show where it lives. Open the Postgres service and click the Data tab.
+Eight tables, and you can walk the model in front of them: open `projects`,
+then `plots`, then `trees`, then the `measurements` for one tree. Point out
+that this is the stock Postgres service — nobody installed a database client,
+and this is exactly the browser you lose the moment you run your own image.
+
+If someone asks whether the API sees the same model, open `/model` on the api
+domain. It reads the schema out of the catalog at request time: same eight
+tables, same foreign keys, same row counts.
 
 ## 4. The cache: miss, then hit
 
@@ -123,10 +133,23 @@ When `web` goes green, open its domain — Railway shows the URL on the service.
 Two things to point out immediately:
 
 - The badge reads `pr-<n>`, not `production`. This is a different stack.
-- The list is empty. "No trees yet." Its database is brand new, and the schema
-  was created when the API booted.
+- The list is empty. "No trees yet." Its database is brand new. The eight
+  tables are already there, created when the API booted, but nothing has put a
+  row in them.
 
-Add a tree here, and upload a photo to it. Then go back to the production tab
+Now fill it, from your terminal, while they watch:
+
+```
+cd apps/api
+railway run --service api --environment railway-demo-pr-<n> \
+  sh -c 'DATABASE_URL=$DATABASE_PUBLIC_URL npm run seed'
+```
+
+It takes about seven seconds and prints the row counts. Refresh the preview and
+the whole registry is there — in its own database, with its own bucket. Note
+the bucket name in the seed output: it is not the production one.
+
+Then add a tree here, and upload a photo to it. Then go back to the production tab
 and refresh. Nothing changed. The new tree is not there, the new photo is not
 there. Two stacks, no shared state, and one of them was free.
 
