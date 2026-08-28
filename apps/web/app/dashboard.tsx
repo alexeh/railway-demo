@@ -92,6 +92,19 @@ function CacheIndicator({ list, loading }: { list: TreeList | null; loading: boo
   );
 }
 
+function HealthTag({ health }: { health: string }) {
+  const tone =
+    health === 'healthy'
+      ? 'bg-emerald-100 text-emerald-900'
+      : health === 'stressed'
+        ? 'bg-amber-100 text-amber-900'
+        : 'bg-red-100 text-red-900';
+
+  return (
+    <span className={`rounded-lg px-3 py-1 text-base font-bold ${tone}`}>{health}</span>
+  );
+}
+
 function TreeCard({
   tree,
   onUpload,
@@ -123,13 +136,30 @@ function TreeCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-6">
-        <h3 className="text-2xl font-bold tracking-tight">{tree.species}</h3>
+        <div>
+          <h3 className="text-2xl font-bold tracking-tight">{tree.species}</h3>
+          <p className="text-lg text-neutral-500">{tree.speciesCommonName}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-lg bg-neutral-900 px-3 py-1 font-mono text-base font-bold text-white">
+            {tree.plot}
+          </span>
+          <span className="text-base text-neutral-600">{tree.project}</span>
+          {tree.latestHealth ? <HealthTag health={tree.latestHealth} /> : null}
+        </div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-lg">
           <dt className="font-semibold text-neutral-600">Planted</dt>
           <dd className="font-mono tabular-nums">{tree.plantedAt}</dd>
           <dt className="font-semibold text-neutral-600">Where</dt>
           <dd className="font-mono tabular-nums">
             {tree.latitude.toFixed(4)}, {tree.longitude.toFixed(4)}
+          </dd>
+          <dt className="font-semibold text-neutral-600">Tended by</dt>
+          <dd>{tree.farmer ?? 'Unassigned'}</dd>
+          <dt className="font-semibold text-neutral-600">Measured</dt>
+          <dd className="font-mono tabular-nums">
+            {tree.measurementCount}
+            {tree.latestHeightCm === null ? '' : ` · ${tree.latestHeightCm} cm`}
           </dd>
         </dl>
         {tree.notes ? <p className="text-lg leading-snug">{tree.notes}</p> : null}
