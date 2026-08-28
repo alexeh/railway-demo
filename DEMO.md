@@ -7,8 +7,8 @@ comfortable pace.
 
 Three tabs, in this order, and nothing else:
 
-1. The Railway canvas — https://railway.com/project/6fdce84c-fc6d-4976-81be-04231c6fd575
-2. The frontend — https://web-production-cad59.up.railway.app
+1. The Railway canvas — https://railway.com/project/66ce4e5e-6c8a-4751-9eed-4706d37a9046
+2. The frontend — https://web-production-aeae7d.up.railway.app
 3. The repo — https://github.com/alexeh/railway-demo
 
 ## Before you start
