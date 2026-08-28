@@ -12,8 +12,10 @@ const UUID_PATTERN =
 
 const UNKNOWN_SPECIES_FAMILY = 'Unknown';
 
-export const CACHE_KEY = 'trees:all';
+export const SEARCH_CACHE_PREFIX = 'trees:search:';
+export const SEARCH_CACHE_PATTERN = `${SEARCH_CACHE_PREFIX}*`;
 export const CACHE_TTL_SECONDS = 30;
+export const MAX_QUERY_LENGTH = 200;
 
 export const CreateTreeSchema = z.object({
   species: z.string().trim().min(1).max(200),
@@ -98,27 +100,54 @@ export class TreesService {
     private readonly storage: Storage,
   ) {}
 
-  async list(
-    baseUrl: string,
-  ): Promise<{ trees: Tree[]; cached: boolean; ms: number }> {
+  async list(baseUrl: string): Promise<{ trees: Tree[]; ms: number }> {
     const startedAt = Date.now();
 
-    const hit = await this.cache.get<TreeRow[]>(CACHE_KEY);
+    const rows = await this.db.query<TreeRow>(
+      `select ${TREE_COLUMNS} from tree_overview order by created_at desc, id desc`,
+    );
+
+    return {
+      trees: rows.map((row) => this.toTree(row, baseUrl)),
+      ms: Date.now() - startedAt,
+    };
+  }
+
+  async search(
+    rawQuery: unknown,
+    baseUrl: string,
+  ): Promise<{ trees: Tree[]; query: string; cached: boolean; ms: number }> {
+    const startedAt = Date.now();
+    const query = this.parseQuery(rawQuery);
+    const key = `${SEARCH_CACHE_PREFIX}${query.toLowerCase()}`;
+
+    const hit = await this.cache.get<TreeRow[]>(key);
     if (hit !== null) {
       return {
         trees: hit.map((row) => this.toTree(row, baseUrl)),
+        query,
         cached: true,
         ms: Date.now() - startedAt,
       };
     }
 
     const rows = await this.db.query<TreeRow>(
-      `select ${TREE_COLUMNS} from tree_overview order by created_at desc, id desc`,
+      `select ${TREE_COLUMNS}
+         from tree_overview
+        where species ilike $1
+           or species_common_name ilike $1
+           or plot_code ilike $1
+           or project_name ilike $1
+           or organisation_name ilike $1
+           or coalesce(farmer_name, '') ilike $1
+        order by created_at desc, id desc`,
+      [`%${query}%`],
     );
-    await this.cache.set(CACHE_KEY, rows, CACHE_TTL_SECONDS);
+    await this.cache.set(key, rows, CACHE_TTL_SECONDS);
 
     return {
       trees: rows.map((row) => this.toTree(row, baseUrl)),
+      query,
       cached: false,
       ms: Date.now() - startedAt,
     };
@@ -152,7 +181,7 @@ export class TreesService {
     const created = inserted[0];
     if (created === undefined) throw badRequest('the tree could not be created');
 
-    await this.cache.del(CACHE_KEY);
+    await this.cache.delByPattern(SEARCH_CACHE_PATTERN);
     return this.load(created.id, baseUrl);
   }
 
@@ -182,7 +211,7 @@ export class TreesService {
       [treeId, key, file.mimetype, file.buffer.length],
     );
 
-    await this.cache.del(CACHE_KEY);
+    await this.cache.delByPattern(SEARCH_CACHE_PATTERN);
     return this.load(treeId, baseUrl);
   }
 
@@ -305,6 +334,16 @@ export class TreesService {
         row.photo_key === null ? null : `${baseUrl}/trees/${row.id}/photo`,
       createdAt: row.created_at,
     };
+  }
+
+  private parseQuery(raw: unknown): string {
+    if (typeof raw !== 'string') throw badRequest('q is required');
+    const query = raw.trim();
+    if (query.length === 0) throw badRequest('q must not be empty');
+    if (query.length > MAX_QUERY_LENGTH) {
+      throw badRequest(`q must be at most ${MAX_QUERY_LENGTH} characters`);
+    }
+    return query;
   }
 
   private parseId(id: string): string {

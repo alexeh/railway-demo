@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ApiError,
-  createTree,
   getHealth,
   getTrees,
+  searchTrees,
   uploadPhoto,
   type Health,
   type Tree,
   type TreeList,
+  type TreeSearch,
 } from './api';
 
 function errorMessage(error: unknown): string {
@@ -68,26 +69,41 @@ function DependencyPill({ label, ok }: { label: string; ok: boolean | null }) {
   );
 }
 
-function CacheIndicator({ list, loading }: { list: TreeList | null; loading: boolean }) {
-  if (loading || !list) {
+function CacheIndicator({
+  search,
+  searching,
+}: {
+  search: TreeSearch | null;
+  searching: boolean;
+}) {
+  if (searching) {
     return (
       <div className="rounded-2xl border-2 border-neutral-300 bg-neutral-100 px-6 py-4">
-        <div className="text-3xl font-black tracking-tight text-neutral-500">LOADING</div>
-        <div className="text-lg font-medium text-neutral-500">waiting for the API</div>
+        <div className="text-3xl font-black tracking-tight text-neutral-500">SEARCHING</div>
+        <div className="text-lg font-medium text-neutral-500">asking the API</div>
       </div>
     );
   }
 
-  const tone = list.cached
+  if (!search) {
+    return (
+      <div className="rounded-2xl border-2 border-neutral-300 bg-neutral-100 px-6 py-4">
+        <div className="text-3xl font-black tracking-tight text-neutral-500">NO SEARCH YET</div>
+        <div className="text-lg font-medium text-neutral-500">run one to warm the cache</div>
+      </div>
+    );
+  }
+
+  const tone = search.cached
     ? 'border-emerald-600 bg-emerald-100 text-emerald-950'
     : 'border-amber-600 bg-amber-100 text-amber-950';
 
   return (
     <div className={`rounded-2xl border-2 px-6 py-4 ${tone}`}>
       <div className="text-3xl font-black tracking-tight">
-        {list.cached ? 'CACHE HIT' : 'CACHE MISS'}
+        {search.cached ? 'CACHE HIT' : 'CACHE MISS'}
       </div>
-      <div className="font-mono text-2xl font-bold tabular-nums">{list.ms} ms</div>
+      <div className="font-mono text-2xl font-bold tabular-nums">{search.ms} ms</div>
     </div>
   );
 }
@@ -160,8 +176,9 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
   const [listError, setListError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [search, setSearch] = useState<TreeSearch | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
   const [photoVersions, setPhotoVersions] = useState<Record<string, number>>({});
 
   const load = useCallback(async () => {
@@ -193,29 +210,27 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
     void load();
   }, [load]);
 
-  async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const notes = String(data.get('notes') ?? '').trim();
+    const data = new FormData(event.currentTarget);
+    const query = String(data.get('q') ?? '').trim();
+    if (query.length === 0) return;
 
-    setSubmitting(true);
-    setFormError(null);
+    setSearching(true);
+    setSearchError(null);
     try {
-      await createTree(apiBase, {
-        species: String(data.get('species') ?? '').trim(),
-        plantedAt: String(data.get('plantedAt') ?? ''),
-        latitude: Number(data.get('latitude')),
-        longitude: Number(data.get('longitude')),
-        ...(notes ? { notes } : {}),
-      });
-      form.reset();
-      await load();
+      setSearch(await searchTrees(apiBase, query));
     } catch (error) {
-      setFormError(errorMessage(error));
+      setSearch(null);
+      setSearchError(errorMessage(error));
     } finally {
-      setSubmitting(false);
+      setSearching(false);
     }
+  }
+
+  function clearSearch() {
+    setSearch(null);
+    setSearchError(null);
   }
 
   async function handleUpload(id: string, file: File) {
@@ -232,6 +247,7 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
     }
   }
 
+  const shown = search ? search.trees : (list?.trees ?? []);
   const offline = healthError !== null && listError !== null;
   const fieldClass =
     'w-full rounded-xl border-2 border-neutral-900/20 bg-white px-4 py-3 text-lg focus:border-neutral-900 focus:outline-none';
@@ -268,17 +284,23 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
         <section className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="text-3xl font-black tracking-tight">
-              Trees{list ? ` (${list.trees.length})` : ''}
+              {search ? (
+                <>
+                  Results for <span className="font-mono">“{search.query}”</span> ({shown.length})
+                </>
+              ) : (
+                `Trees${list ? ` (${list.trees.length})` : ''}`
+              )}
             </h2>
             <div className="flex items-center gap-4">
-              <CacheIndicator list={list} loading={loading} />
+              <CacheIndicator search={search} searching={searching} />
               <button
                 type="button"
-                onClick={() => void load()}
-                disabled={loading}
+                onClick={() => (search ? clearSearch() : void load())}
+                disabled={loading || searching}
                 className="rounded-2xl bg-neutral-900 px-8 py-5 text-2xl font-black tracking-tight text-white hover:bg-neutral-700 disabled:opacity-50"
               >
-                {loading ? 'Refreshing…' : 'Refresh'}
+                {search ? 'Clear search' : loading ? 'Refreshing…' : 'Refresh'}
               </button>
             </div>
           </div>
@@ -289,14 +311,14 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
             </div>
           ) : null}
 
-          {list && list.trees.length === 0 ? (
+          {(search || list) && shown.length === 0 ? (
             <p className="rounded-2xl border-2 border-dashed border-neutral-400 px-6 py-10 text-center text-xl text-neutral-600">
-              No trees yet. Add the first one.
+              {search ? `Nothing matches “${search.query}”.` : 'No trees yet.'}
             </p>
           ) : null}
 
           <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-            {list?.trees.map((tree) => (
+            {shown.map((tree) => (
               <TreeCard
                 key={tree.id}
                 tree={tree}
@@ -309,76 +331,51 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
         </section>
 
         <aside className="h-fit rounded-2xl border-2 border-neutral-900/10 bg-white p-6 shadow-sm">
-          <h2 className="text-2xl font-black tracking-tight">Plant a tree</h2>
-          <form onSubmit={handleCreate} className="mt-5 flex flex-col gap-4">
+          <h2 className="text-2xl font-black tracking-tight">Search trees</h2>
+          <p className="mt-2 text-lg text-neutral-600">
+            Every distinct query is cached in Redis for 30 seconds. Run the same one twice.
+          </p>
+          <form onSubmit={handleSearch} className="mt-5 flex flex-col gap-4">
             <div>
-              <label className={labelClass} htmlFor="species">
-                Species
+              <label className={labelClass} htmlFor="q">
+                Query
               </label>
               <input
-                id="species"
-                name="species"
+                id="q"
+                name="q"
                 required
-                placeholder="Quercus ilex"
+                autoComplete="off"
+                placeholder="Grevillea, KRT-02, Meru…"
                 className={fieldClass}
               />
-            </div>
-            <div>
-              <label className={labelClass} htmlFor="plantedAt">
-                Planted
-              </label>
-              <input id="plantedAt" name="plantedAt" type="date" required className={fieldClass} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className={labelClass} htmlFor="latitude">
-                  Latitude
-                </label>
-                <input
-                  id="latitude"
-                  name="latitude"
-                  type="number"
-                  step="any"
-                  required
-                  placeholder="40.4168"
-                  className={fieldClass}
-                />
-              </div>
-              <div>
-                <label className={labelClass} htmlFor="longitude">
-                  Longitude
-                </label>
-                <input
-                  id="longitude"
-                  name="longitude"
-                  type="number"
-                  step="any"
-                  required
-                  placeholder="-3.7038"
-                  className={fieldClass}
-                />
-              </div>
-            </div>
-            <div>
-              <label className={labelClass} htmlFor="notes">
-                Notes
-              </label>
-              <input id="notes" name="notes" placeholder="Optional" className={fieldClass} />
+              <p className="mt-2 text-base text-neutral-500">
+                Matches species, common name, plot, project, organisation or farmer.
+              </p>
             </div>
 
-            {formError ? (
+            {searchError ? (
               <p className="rounded-xl border-2 border-red-600 bg-red-50 px-4 py-3 text-lg font-semibold text-red-900">
-                {formError}
+                {searchError}
               </p>
             ) : null}
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={searching}
               className="rounded-xl bg-emerald-600 px-6 py-4 text-xl font-black text-white hover:bg-emerald-700 disabled:opacity-50"
             >
-              {submitting ? 'Saving…' : 'Add tree'}
+              {searching ? 'Searching…' : 'Search'}
             </button>
+
+            {search ? (
+              <button
+                type="button"
+                onClick={clearSearch}
+                className="rounded-xl border-2 border-neutral-900/20 px-6 py-3 text-lg font-bold text-neutral-700 hover:bg-neutral-100"
+              >
+                Clear
+              </button>
+            ) : null}
           </form>
         </aside>
       </div>

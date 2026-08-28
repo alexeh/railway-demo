@@ -61,6 +61,15 @@ export class Cache implements OnModuleDestroy {
     }
   }
 
+  async delByPattern(pattern: string): Promise<void> {
+    try {
+      const keys = await this.client.keys(pattern);
+      if (keys.length > 0) await this.client.del(...keys);
+    } catch {
+      return;
+    }
+  }
+
   async countKeys(pattern: string): Promise<number> {
     try {
       const keys = await this.client.keys(pattern);

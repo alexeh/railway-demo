@@ -5,6 +5,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   Req,
   Res,
   UploadedFile,
@@ -22,10 +23,16 @@ export class TreesController {
   constructor(private readonly trees: TreesService) {}
 
   @Get()
-  async list(
-    @Req() request: Request,
-  ): Promise<{ trees: Tree[]; cached: boolean; ms: number }> {
+  async list(@Req() request: Request): Promise<{ trees: Tree[]; ms: number }> {
     return this.trees.list(this.baseUrl(request));
+  }
+
+  @Get('search')
+  async search(
+    @Query('q') q: string | undefined,
+    @Req() request: Request,
+  ): Promise<{ trees: Tree[]; query: string; cached: boolean; ms: number }> {
+    return this.trees.search(q, this.baseUrl(request));
   }
 
   @Post()

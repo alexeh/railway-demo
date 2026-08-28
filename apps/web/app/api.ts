@@ -20,16 +20,14 @@ export type Health = {
 
 export type TreeList = {
   trees: Tree[];
-  cached: boolean;
   ms: number;
 };
 
-export type NewTree = {
-  species: string;
-  plantedAt: string;
-  latitude: number;
-  longitude: number;
-  notes?: string;
+export type TreeSearch = {
+  trees: Tree[];
+  query: string;
+  cached: boolean;
+  ms: number;
 };
 
 export class ApiError extends Error {}
@@ -75,12 +73,8 @@ export function getTrees(base: string) {
   return request<TreeList>(base, '/trees');
 }
 
-export function createTree(base: string, tree: NewTree) {
-  return request<{ tree: Tree }>(base, '/trees', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(tree),
-  });
+export function searchTrees(base: string, query: string) {
+  return request<TreeSearch>(base, `/trees/search?q=${encodeURIComponent(query)}`);
 }
 
 export function uploadPhoto(base: string, id: string, file: File) {
