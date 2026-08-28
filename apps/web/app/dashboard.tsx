@@ -5,9 +5,11 @@ import {
   ApiError,
   createTree,
   getHealth,
+  getStats,
   getTrees,
   uploadPhoto,
   type Health,
+  type Stats,
   type Tree,
   type TreeList,
 } from './api';
@@ -44,6 +46,15 @@ function EnvironmentBadge({ environment }: { environment: string | null }) {
       />
       {environment}
     </span>
+  );
+}
+
+function StatTile({ label, value }: { label: string; value: number | null }) {
+  return (
+    <div className="flex-1 rounded-2xl border-2 border-neutral-900 bg-white px-6 py-4">
+      <p className="text-xs font-bold uppercase tracking-[0.14em] text-neutral-500">{label}</p>
+      <p className="mt-1 text-4xl font-black tabular-nums">{value ?? '--'}</p>
+    </div>
   );
 }
 
@@ -155,6 +166,7 @@ function TreeCard({
 
 export default function Dashboard({ apiBase }: { apiBase: string }) {
   const [health, setHealth] = useState<Health | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [list, setList] = useState<TreeList | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -166,9 +178,10 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [healthResult, listResult] = await Promise.allSettled([
+    const [healthResult, listResult, statsResult] = await Promise.allSettled([
       getHealth(apiBase),
       getTrees(apiBase),
+      getStats(apiBase),
     ]);
 
     if (healthResult.status === 'fulfilled') {
@@ -178,6 +191,8 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
       setHealth(null);
       setHealthError(errorMessage(healthResult.reason));
     }
+
+    setStats(statsResult.status === 'fulfilled' ? statsResult.value : null);
 
     if (listResult.status === 'fulfilled') {
       setList(listResult.value);
@@ -262,6 +277,12 @@ export default function Dashboard({ apiBase }: { apiBase: string }) {
         <DependencyPill label="Database" ok={health ? health.db : null} />
         <DependencyPill label="Redis" ok={health ? health.redis : null} />
         <DependencyPill label="Bucket" ok={health ? health.bucket : null} />
+      </section>
+
+      <section className="flex flex-wrap gap-4">
+        <StatTile label="Trees" value={stats ? stats.trees : null} />
+        <StatTile label="Photos in the bucket" value={stats ? stats.photos : null} />
+        <StatTile label="Cache keys" value={stats ? stats.cacheKeys : null} />
       </section>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
