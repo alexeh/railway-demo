@@ -24,6 +24,13 @@ export type TreeList = {
   ms: number;
 };
 
+export type Stats = {
+  trees: number;
+  photos: number;
+  cacheKeys: number;
+  environment: string;
+};
+
 export type NewTree = {
   species: string;
   plantedAt: string;
@@ -73,6 +80,10 @@ export function getHealth(base: string) {
 
 export function getTrees(base: string) {
   return request<TreeList>(base, '/trees');
+}
+
+export function getStats(base: string) {
+  return request<Stats>(base, '/stats');
 }
 
 export function createTree(base: string, tree: NewTree) {
