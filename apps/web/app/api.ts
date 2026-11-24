@@ -1,6 +1,7 @@
 export type Tree = {
   id: string;
   species: string;
+  speciesCommonName: string;
   plantedAt: string;
   latitude: number;
   longitude: number;
@@ -8,6 +9,14 @@ export type Tree = {
   photoKey: string | null;
   photoUrl: string | null;
   createdAt: string;
+  plot: string;
+  plotAreaHa: number;
+  project: string;
+  organisation: string;
+  farmer: string | null;
+  measurementCount: number;
+  latestHeightCm: number | null;
+  latestHealth: string | null;
 };
 
 export type Health = {
